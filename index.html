@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>互動式位值與錢幣學習機 (真實圖檔版)</title>
+    <style>
+        :root {
+            --color-thousands: #3498db;
+            --color-hundreds: #e74c3c;
+            --color-tens: #f1c40f;
+            --color-ones: #e67e22;
+            --bg-color: #f0f4f8;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        h1 { color: #2c3e50; margin-bottom: 10px; }
+        
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            text-align: center;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        input[type="number"] {
+            font-size: 2em;
+            padding: 5px 10px;
+            width: 160px;
+            text-align: center;
+            border: 3px solid #bdc3c7;
+            border-radius: 10px;
+        }
+
+        input[type="number"]:focus { outline: none; border-color: #3498db; }
+
+        .mode-switch {
+            display: flex;
+            gap: 10px;
+            background: #ecf0f1;
+            padding: 5px;
+            border-radius: 10px;
+        }
+
+        button {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        button.active {
+            background-color: #3498db;
+            color: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        button:not(.active) {
+            background-color: transparent;
+            color: #7f8c8d;
+        }
+
+        .checkbox-container {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.9em;
+            color: #555;
+            cursor: pointer;
+        }
+
+        .chart-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            width: 100%;
+            max-width: 1100px;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+            flex-wrap: wrap; 
+        }
+
+        .column {
+            flex: 1;
+            min-width: 180px;
+            border: 2px dashed #ddd;
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        .col-header {
+            font-size: 1.3em;
+            font-weight: bold;
+            margin-bottom: 10px;
+            padding: 5px 15px;
+            border-radius: 20px;
+            color: white;
+            width: 80%;
+            text-align: center;
+        }
+
+        .bg-thousands { background-color: var(--color-thousands); }
+        .bg-hundreds { background-color: var(--color-hundreds); }
+        .bg-tens { background-color: var(--color-tens); }
+        .bg-ones { background-color: var(--color-ones); }
+
+        .blocks-area {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-content: flex-start;
+            gap: 8px;
+            width: 100%;
+            min-height: 250px;
+        }
+
+        .count-display {
+            font-size: 2em;
+            font-weight: bold;
+            margin-top: 10px;
+            color: #555;
+        }
+
+        .expanded-form {
+            margin-top: 20px;
+            font-size: 1.5em;
+            color: #333;
+            background: #fff;
+            padding: 10px 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        /* --- 圖片樣式控制 --- */
+        .money-img {
+            object-fit: contain;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+            /* 動畫 */
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            margin: 2px;
+        }
+
+        /* 紙鈔尺寸設定 */
+        .money-img[data-val="1000"], .money-img[data-val="100"] {
+            width: 120px;
+            height: auto;
+            border-radius: 2px;
+        }
+        
+        /* 硬幣尺寸設定 */
+        .money-img[data-val="10"], .money-img[data-val="5"], .money-img[data-val="1"] {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+        }
+
+        /* --- 備用樣式 (當圖片讀取失敗時顯示) --- */
+        .money-fallback {
+            display: flex; justify-content: center; align-items: center;
+            font-weight: bold; font-family: sans-serif;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+            user-select: none;
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            margin: 2px;
+        }
+        .fallback-bill { color: white; border-radius: 4px; position:relative; }
+        .fallback-coin { border-radius: 50%; }
+
+        .bill-1000-css { width: 120px; height: 55px; background: linear-gradient(135deg, #4b9ae6, #2c7ac9); border: 1px solid #1f5a96; }
+        .bill-1000-css::before { content: '1000'; font-size: 20px; }
+
+        .bill-100-css { width: 110px; height: 50px; background: linear-gradient(135deg, #e74c3c, #c0392b); border: 1px solid #96281b; }
+        .bill-100-css::before { content: '100'; font-size: 18px; }
+
+        .coin-10-css { width: 45px; height: 45px; background: radial-gradient(circle at 30% 30%, #f1c40f, #f39c12); border: 2px solid #d35400; color: #5e3002; }
+        .coin-10-css::before { content: '10'; }
+        
+        .coin-5-css { width: 40px; height: 40px; background: radial-gradient(circle at 30% 30%, #bdc3c7, #95a5a6); border: 2px solid #7f8c8d; color: #2c3e50; }
+        .coin-5-css::before { content: '5'; }
+        
+        .coin-1-css { width: 35px; height: 35px; background: radial-gradient(circle at 30% 30%, #e67e22, #d35400); border: 2px solid #a04000; color: white; }
+        .coin-1-css::before { content: '1'; }
+
+        /* --- 積木樣式 --- */
+        .block-thousand { width: 80px; height: 80px; background-color: var(--color-thousands); border: 2px solid #2980b9; position: relative; box-shadow: 4px 4px 0px rgba(0,0,0,0.15); margin: 2px;}
+        .block-thousand::after { content: '1000'; color:white; font-size:12px; position:absolute; top:2px; left:2px; }
+        .block-hundred { width: 80px; height: 80px; background-color: var(--color-hundreds); border: 2px solid #c0392b; background-image: linear-gradient(white 1px, transparent 1px), linear-gradient(90deg, white 1px, transparent 1px); background-size: 8px 8px; margin: 2px;}
+        .block-ten { width: 15px; height: 80px; background-color: var(--color-tens); border: 2px solid #f39c12; background-image: linear-gradient(white 1px, transparent 1px); background-size: 100% 8px; margin: 2px;}
+        .block-one { width: 15px; height: 15px; background-color: var(--color-ones); border: 2px solid #d35400; margin: 2px;}
+        
+        .block-thousand, .block-hundred, .block-ten, .block-one { animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+        @keyframes popIn { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <h1>💰 互動式位值與錢幣學習機</h1>
+    <h3 style="margin-top:0; color:#666;">特教教學專用版</h3>
+    
+    <div class="controls">
+        <div class="input-group">
+            <label style="margin-bottom:5px;">輸入金額/數字 (Max 9999)</label>
+            <input type="number" id="numberInput" min="0" max="9999" value="" placeholder="1234" oninput="updateChart()">
+        </div>
+
+        <div class="input-group">
+            <label style="margin-bottom:5px;">顯示模式</label>
+            <div class="mode-switch">
+                <button id="btn-block" class="active" onclick="setMode('block')">積木 (位值)</button>
+                <button id="btn-money" onclick="setMode('money')">錢幣 (生活)</button>
+            </div>
+        </div>
+
+        <div class="checkbox-container" id="five-coin-option" style="display:none;">
+            <input type="checkbox" id="useFiveCoin" onchange="updateChart()">
+            <label for="useFiveCoin">使用 5元 硬幣輔助</label>
+        </div>
+    </div>
+    
+    <div style="text-align:center; color:#999; font-size:0.9em; margin-bottom:10px;">
+        💡 記得將照片 (千元鈔票.jpg, 百元鈔票.jpg...) 放在同一個資料夾喔！
+    </div>
+
+    <div class="chart-container">
+        <div class="column">
+            <div class="col-header bg-thousands">千位 (Thousands)</div>
+            <div class="blocks-area" id="area-thousands"></div>
+            <div class="count-display" id="count-thousands">0</div>
+        </div>
+
+        <div class="column">
+            <div class="col-header bg-hundreds">百位 (Hundreds)</div>
+            <div class="blocks-area" id="area-hundreds"></div>
+            <div class="count-display" id="count-hundreds">0</div>
+        </div>
+
+        <div class="column">
+            <div class="col-header bg-tens">十位 (Tens)</div>
+            <div class="blocks-area" id="area-tens"></div>
+            <div class="count-display" id="count-tens">0</div>
+        </div>
+
+        <div class="column">
+            <div class="col-header bg-ones">個位 (Ones)</div>
+            <div class="blocks-area" id="area-ones"></div>
+            <div class="count-display" id="count-ones">0</div>
+        </div>
+    </div>
+
+    <div class="expanded-form" id="expanded-text">0</div>
+
+    <script>
+        let currentMode = 'block';
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('btn-block').className = mode === 'block' ? 'active' : '';
+            document.getElementById('btn-money').className = mode === 'money' ? 'active' : '';
+            const fiveOption = document.getElementById('five-coin-option');
+            fiveOption.style.display = mode === 'money' ? 'flex' : 'none';
+            updateChart();
+        }
+
+        function updateChart() {
+            const input = document.getElementById('numberInput');
+            let val = parseInt(input.value);
+            const useFive = document.getElementById('useFiveCoin').checked;
+
+            if (isNaN(val)) val = 0;
+            if (val > 9999) { val = 9999; input.value = 9999; }
+            if (val < 0) { val = 0; input.value = 0; }
+
+            const thousands = Math.floor(val / 1000);
+            const hundreds = Math.floor((val % 1000) / 100);
+            const tens = Math.floor((val % 100) / 10);
+            const ones = val % 10;
+
+            document.getElementById('count-thousands').innerText = thousands;
+            document.getElementById('count-hundreds').innerText = hundreds;
+            document.getElementById('count-tens').innerText = tens;
+            document.getElementById('count-ones').innerText = ones;
+
+            let parts = [];
+            if (thousands > 0) parts.push(thousands * 1000);
+            if (hundreds > 0) parts.push(hundreds * 100);
+            if (tens > 0) parts.push(tens * 10);
+            if (ones > 0) parts.push(ones);
+            document.getElementById('expanded-text').innerText = parts.length > 0 ? parts.join(" + ") + " = " + val : "0";
+
+            ['area-thousands', 'area-hundreds', 'area-tens', 'area-ones'].forEach(id => {
+                document.getElementById(id).innerHTML = '';
+            });
+
+            if (currentMode === 'block') {
+                renderBlock('area-thousands', thousands, 'block-thousand');
+                renderBlock('area-hundreds', hundreds, 'block-hundred');
+                renderBlock('area-tens', tens, 'block-ten');
+                renderBlock('area-ones', ones, 'block-one');
+            } else {
+                // 錢幣模式：依照您的檔名設定
+                // 千元：千元鈔票.jpg
+                renderMoneyImage('area-thousands', thousands, 1000, '千元鈔票.jpg', 'bill-1000-css fallback-bill');
+                
+                // 百元：百元鈔票.jpg
+                renderMoneyImage('area-hundreds', hundreds, 100, '百元鈔票.jpg', 'bill-100-css fallback-bill');
+                
+                // 十元：十元硬幣.png
+                renderMoneyImage('area-tens', tens, 10, '十元硬幣.png', 'coin-10-css fallback-coin');
+
+                if (useFive && ones >= 5) {
+                    // 5元：沒上傳，用CSS備案
+                    renderMoneyImage('area-ones', 1, 5, '5元.png', 'coin-5-css fallback-coin'); 
+                    renderMoneyImage('area-ones', ones - 5, 1, '一元硬幣.png', 'coin-1-css fallback-coin');
+                } else {
+                    // 一元：一元硬幣.png
+                    renderMoneyImage('area-ones', ones, 1, '一元硬幣.png', 'coin-1-css fallback-coin');
+                }
+            }
+        }
+
+        function renderBlock(containerId, count, className) {
+            const container = document.getElementById(containerId);
+            for (let i = 0; i < count; i++) {
+                const div = document.createElement('div');
+                div.className = className;
+                container.appendChild(div);
+            }
+        }
+
+        function renderMoneyImage(containerId, count, value, filename, fallbackClass) {
+            const container = document.getElementById(containerId);
+            
+            for (let i = 0; i < count; i++) {
+                const img = document.createElement('img');
+                img.src = filename; // 直接讀取檔名
+                img.className = 'money-img';
+                img.alt = value;
+                img.setAttribute('data-val', value);
+
+                // 核心重點：如果讀不到圖片(onerror)，自動切換成CSS手繪版
+                img.onerror = function() {
+                    this.remove(); 
+                    const fallbackDiv = document.createElement('div');
+                    fallbackDiv.className = `money-fallback ${fallbackClass}`;
+                    container.appendChild(fallbackDiv);
+                };
+
+                container.appendChild(img);
+            }
+        }
+
+        updateChart();
+    </script>
+</body>
+</html>
